@@ -55,13 +55,65 @@ The wire protocol is `../cinema-server/PROTOCOL.md`. If it's missing, read it on
 
    Every `ERR` code has a human-readable message.
 
+## UI design
+
+The mockups are at https://claude.ai/artifact/RkeVcCV1Z5hNCMZk67kazF. Build to them. The canvas has:
+- 5 phone screens
+- an interactive seat map
+- a "Movie themes" board
+- a "Seat states & messages" board
+
+**App look.** "Marquee" style: ground `#0C0B10` and gold `#FFD27A`, with ink `#241800` on gold buttons. Fonts:
+- Anton for headings (NOW SHOWING, MY TICKETS)
+- DM Sans for body text
+- DM Mono for seat ids, times and IPs
+
+**Per-movie theme.** The seat map and the ticket cards take the movie's own theme. Send the theme in the catalog data, or keep a client-side table keyed by movie id.
+
+| Movie | Ground | Glow | Accent | Accent ink | Title font |
+|---|---|---|---|---|---|
+| Northbound | `#06121D` | `#3EA8FF` | `#5CE1C6` | `#03231C` | Anton, uppercase |
+| Paper Moons | `#160D04` | `#FFA62B` | `#FFD166` | `#2A1A00` | Fraunces 700 |
+| The Long Interval | `#10060A` | `#E5484D` | `#FF6B72` | `#2B0407` | Bodoni Moda 700 |
+
+**Seat looks.** Only Selected and Yours use the movie accent. The others are told apart by pattern and brightness:
+
+| State | Look |
+|---|---|
+| Free | white outline at 40% |
+| Selected | accent outline over a light accent fill, with a pop animation |
+| Being held by someone | diagonal white stripes, slowly pulsing |
+| Booked | white at 10%, flashes once when it is booked live |
+| Held for you | solid accent with a glowing ring |
+| Booked by you | solid accent with a ✓ |
+
+**Seat plan.** The plan is data, one string per row: `X` is a seat, `.` is a gap, and the centre column is the aisle. Rows curve toward the screen, and each seat is rotated slightly. The current plan:
+
+```
+..XXXX.XXXX..
+.XXXXX.XXXXX.
+.XXXXX.XXXXX.
+XXXXXX.XXXXXX   (rows D–H)
+```
+
+Seat numbers count `X`s from left to right in each row. If the server sends this layout instead of `rows cols`, update PROTOCOL.md first.
+
+**Animations** (keep them small, and turn them off when the system "remove animations" setting is on):
+- projector beam flicker
+- seat pop, pulse and flash
+- countdown ring
+- ticket cards rising in
+- marquee bulbs chasing on Login
+
+**Sizes:** touch targets are at least 44 dp (pinch-zoom on the seat map) and primary buttons are 54 dp. Take error-message text from the states board.
+
 ## Layout
 
 ```
 app/src/main/java/edu/boun/cinema/app/
   LoginActivity        launcher; username (3–20 chars [A-Za-z0-9_]) + Settings button   (placeholder now)
   SettingsActivity     server host + port (SharedPreferences), "Test connection"           (planned)
-  MoviesActivity → ShowtimesActivity → SeatMapActivity (custom SeatMapView grid, Hold/Confirm/Release, countdown)
+  MoviesActivity (showtimes inline as chips) → SeatMapActivity (custom SeatMapView grid, Hold/Confirm/Release, countdown)
   MyBookingsActivity   list + Cancel
   CinemaApp            Application subclass owning the Connection                          (planned)
   net/Protocol.java    copy of the server's constants — must match cinema-server/PROTOCOL.md
