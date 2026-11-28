@@ -20,8 +20,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    testOptions {
+        unitTests.all { test ->
+            // Integration test against the real server: ./gradlew testDebugUnitTest -Dcinema.it=true
+            ['cinema.it', 'cinema.it.jar', 'cinema.it.host', 'cinema.it.port'].each { key ->
+                if (System.getProperty(key) != null) test.systemProperty key, System.getProperty(key)
+            }
+            test.testLogging { events 'failed'; exceptionFormat 'full' }
+        }
+    }
 }
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.1'
+    testImplementation 'junit:junit:4.13.2'
 }
