@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Cinema Booking</string>
+    <string name="placeholder">Login screen comes here (see docs/05-design.md §5).</string>
+</resources>
