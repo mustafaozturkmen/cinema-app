@@ -107,6 +107,34 @@ Seat numbers count `X`s from left to right in each row. If the server sends this
 
 **Sizes:** touch targets are at least 44 dp (pinch-zoom on the seat map) and primary buttons are 54 dp. Take error-message text from the states board.
 
+## Wire log (demo console, required)
+
+The student wants every error, and the traffic around it, visible on screen during the demo, so viewers can see how the system behaves.
+
+**Recording (in `net/`, pure Java).**
+- `Connection` appends an entry to a thread-safe bounded log (`WireLog`, last 300 entries) for each of these:
+  - every request sent (`→ HOLD r17 st1 E6,E7`)
+  - every reply, with its round-trip time (`← OK r17 h42 30000 · 38 ms`, `← ERR r18 SEAT_UNAVAILABLE E6 · 21 ms`)
+  - every pushed `EVENT`, with what the client did about it: applied, ignored as a duplicate (`seq 41 ≤ 43`), or a gap found (`43→45 → re-SUBSCRIBE`)
+  - timeouts and retries (`timeout r19 after 5 s → retry #1, same reqId`)
+  - connect, disconnect and reconnect attempts, with the backoff delay
+  - `BUSY`
+  - local validation refusals (for example a 7th seat)
+- The reader and writer threads write to the log (producers), and the UI reads it (consumer). Notify listeners on the main thread through a `Handler`.
+- Mask the session token: show only its first 4 chars.
+
+**Display.**
+- **Every `ERR` becomes a toast.** Show the human sentence from the states board, with the raw code and detail underneath in small DM Mono (`SEAT_UNAVAILABLE · E6`).
+- **Wire button.** A small floating "WIRE" chip sits at the bottom-left on every screen.
+  - It shows a red counter of unseen errors.
+  - Tapping it opens a bottom sheet listing entries, newest first, each with an `HH:mm:ss.SSS` time.
+  - Entries are colour-coded: sent = grey, OK = green, ERR = red, EVENT = the movie accent, connection = amber.
+  - Filter chips: All / Errors / Events. Plus a Clear button.
+  - Follow the marquee style: `#0C0B10` background, DM Mono text.
+- **Settings toggle:** "Show wire log", on by default for the demo.
+
+The design mockups don't include this console yet. Design it in the same style.
+
 ## Layout
 
 ```
