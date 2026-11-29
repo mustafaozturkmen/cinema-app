@@ -1,4 +1,163 @@
 <resources>
-    <string name="app_name">Cinema Booking</string>
-    <string name="placeholder">Login screen comes here (see docs/05-design.md §5).</string>
+    <string name="app_name">Cinema</string>
+    <string name="back">Back</string>
+    <string name="retry">Retry</string>
+    <string name="try_again">Try again</string>
+
+    <!-- Login -->
+    <string name="now_booking">NOW BOOKING</string>
+    <string name="cinema">CINEMA</string>
+    <string name="tagline">One seat map, shared live with everyone</string>
+    <string name="username_label">Your name at the box office</string>
+    <string name="username_hint">3–20 letters, digits or _ · no password</string>
+    <string name="username_invalid">Use 3–20 letters, digits or _ (no spaces).</string>
+    <string name="get_in_line">Get in line</string>
+    <string name="signing_in">Getting in line…</string>
+    <string name="change">Change</string>
+    <string name="server_reachable">Server reachable</string>
+    <string name="server_connecting">Connecting…</string>
+    <string name="server_unreachable">Server unreachable</string>
+    <string name="server_busy">House is full</string>
+
+    <!-- Settings -->
+    <string name="projection_room">PROJECTION ROOM</string>
+    <string name="settings_intro">Where the booking server is running. Usually the laptop on your phone’s hotspot.</string>
+    <string name="ip_address">IP address</string>
+    <string name="port">Port</string>
+    <string name="test_connection">Test connection</string>
+    <string name="testing">Testing…</string>
+    <string name="projector_on">Projector is on</string>
+    <string name="connected_in">Connected in %1$d ms</string>
+    <string name="projector_off">No projector at that address</string>
+    <string name="finding_address">Finding the address</string>
+    <string name="finding_body">Run %1$s on the laptop. From the Android emulator, use %2$s.</string>
+    <string name="show_wire">Show wire log</string>
+    <string name="show_wire_sub">Every request, reply and pushed event on screen, for the demo.</string>
+    <string name="save">Save</string>
+    <string name="host_invalid">Enter the laptop’s IP address.</string>
+    <string name="port_invalid">The port is a number from 1 to 65535.</string>
+
+    <!-- Movies -->
+    <string name="greet_morning">Morning, %1$s</string>
+    <string name="greet_afternoon">Afternoon, %1$s</string>
+    <string name="greet_evening">Evening, %1$s</string>
+    <string name="now_showing">NOW SHOWING</string>
+    <string name="my_tickets">My tickets</string>
+    <string name="seats_left">%1$d left</string>
+    <string name="sold_out">Sold out</string>
+    <string name="loading_programme">Loading the programme…</string>
+    <string name="programme_failed">Couldn’t load the programme.</string>
+    <string name="no_movies">Nothing is showing right now.</string>
+    <string name="meta">%1$s · %2$s</string>
+
+    <!-- Seat map -->
+    <string name="live">LIVE</string>
+    <string name="screen">SCREEN</string>
+    <string name="legend_free">Free</string>
+    <string name="legend_selected">Selected</string>
+    <string name="legend_held">Being held</string>
+    <string name="legend_booked">Booked</string>
+    <string name="legend_yours">Yours</string>
+    <string name="tap_free">Tap a free seat</string>
+    <string name="tap_free_sub">Pick up to 6. Striped seats are being held by someone right now.</string>
+    <string name="hold_seats">Hold seats</string>
+    <string name="seats_selected_one">1 seat selected</string>
+    <string name="seats_selected_many">%1$d seats selected</string>
+    <string name="tap_again">Tap again to drop a seat</string>
+    <string name="hold_one">Hold 1 seat for %1$d s</string>
+    <string name="hold_many">Hold %1$d seats for %2$d s</string>
+    <string name="holding">Holding…</string>
+    <string name="is_yours">%1$s is yours for now</string>
+    <string name="are_yours">%1$s are yours for now</string>
+    <string name="held_sub">Nobody else can take them until the ring runs out.</string>
+    <string name="release">Release</string>
+    <string name="confirm">Confirm</string>
+    <string name="confirming">Confirming…</string>
+    <string name="releasing">Releasing…</string>
+    <string name="booked_title">Booked %1$s</string>
+    <string name="booked_sub">Booking %1$s · shows a tick on the map</string>
+    <string name="book_more">Book more</string>
+    <string name="rem_aria">%1$d seconds left on your hold</string>
+    <string name="seat_desc">%1$s, %2$s</string>
+    <string name="seat_free">free</string>
+    <string name="seat_selected">selected</string>
+    <string name="seat_held">being held by someone</string>
+    <string name="seat_booked">booked</string>
+    <string name="seat_mine">held for you</string>
+    <string name="seat_mine_booked">your booking</string>
+    <string name="waiting_snapshot">Fetching the live seat map…</string>
+
+    <!-- My tickets -->
+    <string name="my_tickets_title">MY TICKETS</string>
+    <string name="youre_in_one">You’re in. %1$s is booked.</string>
+    <string name="youre_in_many">You’re in. %1$s are booked.</string>
+    <string name="admit">ADMIT</string>
+    <string name="cancel">Cancel</string>
+    <string name="cancelling">Cancelling…</string>
+    <string name="cancel_note">Cancelling puts the seats back on everyone’s map at once.</string>
+    <string name="no_tickets">No tickets yet</string>
+    <string name="no_tickets_sub">Pick a showtime and hold a seat.</string>
+    <string name="cancelled_title">Cancelled %1$s</string>
+    <string name="cancelled_body">The seats are back on everyone’s map.</string>
+    <string name="unknown_show">Showtime %1$s</string>
+    <string name="loading_tickets">Loading your tickets…</string>
+
+    <!-- Wire log -->
+    <string name="wire">WIRE</string>
+    <string name="wire_log">WIRE LOG</string>
+    <string name="filter_all">All</string>
+    <string name="filter_errors">Errors</string>
+    <string name="filter_events">Events</string>
+    <string name="clear">Clear</string>
+    <string name="wire_empty">Nothing on the wire yet.</string>
+    <string name="wire_count">%1$d of last 300</string>
+    <string name="close">Close</string>
+
+    <!-- Messages (states board wording); the raw code is shown under each in DM Mono -->
+    <string name="msg_seat_unavailable">Seat just taken</string>
+    <string name="msg_seat_unavailable_one">%1$s was taken a moment ago. Your other seats are still selected, so pick another one.</string>
+    <string name="msg_seat_unavailable_many">%1$s were taken a moment ago. Your other seats are still selected, so pick others.</string>
+    <string name="msg_hold_expired">Hold ran out</string>
+    <string name="msg_hold_expired_one">Your %1$d seconds are up. %2$s is free again for everyone.</string>
+    <string name="msg_hold_expired_many">Your %1$d seconds are up. %2$s are free again for everyone.</string>
+    <string name="msg_hold_expired_none">Your hold timed out, so the seats are free again for everyone.</string>
+    <string name="act_select_again">Select them again</string>
+    <string name="msg_conn_lost">Can’t reach the projector</string>
+    <string name="msg_conn_lost_body">Check you are on the laptop’s hotspot. Trying again in %1$d s.</string>
+    <string name="msg_conn_trying">Check you are on the laptop’s hotspot. Trying now…</string>
+    <string name="act_retry_now">Retry now</string>
+    <string name="msg_busy">House is full</string>
+    <string name="msg_busy_body">Too many people are connected right now. Try again in a moment.</string>
+    <string name="msg_hold_exists">You already hold seats here</string>
+    <string name="msg_hold_exists_body">Confirm or release your current seats before picking new ones.</string>
+    <string name="msg_too_many">Six seats at most</string>
+    <string name="msg_too_many_body">One booking can hold up to 6 seats.</string>
+    <string name="msg_not_owner">Not your ticket</string>
+    <string name="msg_not_owner_body">That hold or booking belongs to someone else.</string>
+    <string name="msg_not_found">Not on the programme</string>
+    <string name="msg_not_found_body">That showtime, seat, hold or booking doesn’t exist any more.</string>
+    <string name="msg_bad_request">The box office didn’t understand</string>
+    <string name="msg_bad_request_body">The server refused a malformed request.</string>
+    <string name="msg_unauthorized">Your session ended</string>
+    <string name="msg_unauthorized_body">The server doesn’t know this session any more. Signing you in again.</string>
+    <string name="msg_server_busy">The box office is swamped</string>
+    <string name="msg_server_busy_body">The server is overloaded right now. Try again in a moment.</string>
+    <string name="msg_retry">Seats are busy</string>
+    <string name="msg_retry_body">Someone was booking those seats at the same moment. Nothing changed, so try again.</string>
+    <string name="msg_internal">The projector jammed</string>
+    <string name="msg_internal_body">Something broke on the server. Your request had no effect.</string>
+    <string name="msg_unknown">The server said no</string>
+    <string name="msg_timeout">No answer from the projector</string>
+    <string name="msg_timeout_body">The server didn’t reply within 5 s.</string>
+    <string name="msg_dropped">Connection dropped</string>
+    <string name="msg_dropped_body">The request was cut off. Reconnecting…</string>
+    <string name="msg_just_taken_one">%1$s was just taken</string>
+    <string name="msg_just_taken_many">%1$s were just taken</string>
+    <string name="msg_just_taken_body">Pick another seat.</string>
+    <string name="msg_hold_gone">Your hold is gone</string>
+    <string name="msg_hold_gone_body">The server let go of %1$s while the connection was down.</string>
+    <string name="msg_renewed">Signed in again</string>
+    <string name="msg_renewed_body">The server restarted, so you’re back in line as %1$s. Old holds are gone.</string>
+    <string name="msg_signed_out">Please get in line again</string>
+    <string name="msg_signed_out_body">The server no longer knows you.</string>
 </resources>

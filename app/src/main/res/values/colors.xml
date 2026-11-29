@@ -1,0 +1,33 @@
+<resources>
+    <!-- Marquee look -->
+    <color name="ground">#0C0B10</color>
+    <color name="gold">#FFD27A</color>
+    <color name="gold_ink">#241800</color>
+    <color name="text">#F3F1EC</color>
+    <color name="text_80">#CCF3F1EC</color>
+    <color name="text_68">#ADF3F1EC</color>
+    <color name="text_55">#8CF3F1EC</color>
+    <color name="text_45">#73F3F1EC</color>
+    <color name="panel">#17130C</color>
+    <color name="panel_border">#3B3020</color>
+    <color name="white_5">#0DFFFFFF</color>
+    <color name="white_7">#12FFFFFF</color>
+    <color name="white_8">#14FFFFFF</color>
+    <color name="white_14">#24FFFFFF</color>
+    <color name="white_18">#2EFFFFFF</color>
+    <color name="white_22">#38FFFFFF</color>
+    <color name="ok">#6EE7A8</color>
+    <color name="warn">#FFB86B</color>
+    <color name="err">#FF6B72</color>
+    <color name="neutral">#9A96A6</color>
+    <!-- states-board message cards -->
+    <color name="toast_bg">#F3F1EC</color>
+    <color name="toast_title">#16131C</color>
+    <color name="toast_body">#3A3644</color>
+    <color name="toast_code">#5C5866</color>
+    <!-- wire log -->
+    <color name="wire_sent">#9A96A6</color>
+    <color name="wire_ok">#6EE7A8</color>
+    <color name="wire_err">#FF6B72</color>
+    <color name="wire_conn">#FFB86B</color>
+</resources>
