@@ -84,9 +84,15 @@ public final class Connection {
         public int maxRetries = 4;
         public long backoffBaseMs = 1000, backoffMaxMs = 10000;
         public int connectTimeoutMs = 3000;
+        /** An empty line is sent when nothing was written for this long (server closes after 5 min). */
+        public long keepAliveMs = 60_000;
     }
 
+    /** State reason when the server closed a connection that never logged in (its 15 s rule). */
+    public static final String IDLE_BEFORE_LOGIN = "idle";
+
     private static final class Pending {
+        final long order;  // issue order, so queued requests flush FIFO
         final String reqId, command, line, display;
         final boolean mutating, handshake;
         final CompletableFuture<Codec.Line> raw = new CompletableFuture<>();
@@ -98,8 +104,9 @@ public final class Connection {
         /** Runs on the reader thread before the future completes (e.g. keep the token). */
         volatile Consumer<Codec.Line> onOk;
 
-        Pending(String reqId, String command, String line, String display, boolean mutating,
+        Pending(long order, String reqId, String command, String line, String display, boolean mutating,
                 boolean handshake, long deadlineNanos) {
+            this.order = order;
             this.reqId = reqId;
             this.command = command;
             this.line = line;
@@ -151,6 +158,7 @@ public final class Connection {
     private int genCounter;             // guarded by lock
     private volatile long lastReadNanos;
     private volatile long connectMsOfGen;
+    private volatile long lastWriteNanos;
     private volatile int backoffAttempt;
     private volatile boolean busySeen;
     private volatile String username, token;
@@ -166,6 +174,33 @@ public final class Connection {
         this.opt = options;
         this.reqPrefix = randomPrefix();
         this.state = new State(Status.IDLE, "", 0, 0, "", 0);
+        try {
+            timer.scheduleWithFixedDelay(this::keepAlive, opt.keepAliveMs, opt.keepAliveMs, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException ignored) {
+            // shutting down
+        }
+    }
+
+    /** Timer thread: PROTOCOL.md Notes allow an empty line as a keep-alive. */
+    private void keepAlive() {
+        int g = readyGen;
+        if (g == 0 || token == null) return;
+        if (System.nanoTime() - lastWriteNanos < TimeUnit.MILLISECONDS.toNanos(opt.keepAliveMs) - 1_000_000) return;
+        try {
+            writer.execute(() -> {
+                Writer w = out;
+                if (w == null || liveGen != g) return;
+                try {
+                    w.write('\n');
+                    w.flush();
+                    lastWriteNanos = System.nanoTime();
+                } catch (IOException e) {
+                    dropSocket(g);
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // shutting down
+        }
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -239,8 +274,22 @@ public final class Connection {
 
     // ------------------------------------------------------------------ requests
 
+    /**
+     * Remember a user from a previous run: the next (re)connect logs in as them before any
+     * queued request is sent. Call before start().
+     */
+    public void restoreUser(String name) {
+        if (Protocol.isValidUsername(name) && token == null) username = name;
+    }
+
     /** LOGIN; on OK the name and token are kept for RESUME after a reconnect. */
     public CompletableFuture<String> login(String name) {
+        String t = token;
+        if (t != null && name.equals(username)) {
+            CompletableFuture<String> done = new CompletableFuture<>();
+            post(() -> done.complete(t));  // already signed in as this user
+            return done;
+        }
         if (!Protocol.isValidUsername(name)) {
             log.add(WireLog.Kind.LOCAL, "local: refused username \"" + name + "\" (3–20 of [A-Za-z0-9_])");
             return failed(new ServerError(Protocol.LOGIN, Protocol.BAD_REQUEST, "username"));
@@ -330,13 +379,14 @@ public final class Connection {
     }
 
     private Pending newPending(String command, boolean handshake, String[] args, Consumer<Codec.Line> onOk) {
-        String reqId = reqPrefix + "-" + reqCounter.incrementAndGet();
+        long n = reqCounter.incrementAndGet();
+        String reqId = reqPrefix + "-" + n;
         String line = Codec.request(command, reqId, args);
         String display = Protocol.RESUME.equals(command)
                 ? Codec.request(command, reqId, Codec.maskToken(args[0])) : line;
         boolean mutating = Protocol.isMutating(command);
         long budget = opt.timeoutMs * (mutating ? opt.maxRetries + 1 : 1);
-        Pending p = new Pending(reqId, command, line, display, mutating, handshake,
+        Pending p = new Pending(n, reqId, command, line, display, mutating, handshake,
                 System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budget));
         p.onOk = onOk;
         pending.put(reqId, p);  // register before sending, so the reply always finds it
@@ -371,7 +421,10 @@ public final class Connection {
 
     private void trySend(Pending p) {
         int g = p.handshake ? liveGen : readyGen;
-        if (g == 0) return;  // stays queued until (re)connected
+        if (g == 0) {  // stays queued until (re)connected
+            if (state.status == Status.IDLE && IDLE_BEFORE_LOGIN.equals(state.reason)) retryNow();
+            return;
+        }
         if (p.sentGen.getAndSet(g) == g) return;
         try {
             writer.execute(() -> write(p, g));
@@ -392,6 +445,7 @@ public final class Connection {
             w.write('\n');
             w.flush();
             p.lastSentNanos = System.nanoTime();
+            lastWriteNanos = p.lastSentNanos;
             log.add(WireLog.Kind.SENT, "→ " + p.display + (p.retries > 0 ? "  (retry #" + p.retries + ")" : ""));
         } catch (IOException e) {
             log.add(WireLog.Kind.CONN, "write failed: " + msg(e), true);
@@ -474,6 +528,7 @@ public final class Connection {
             int g = 0;
             busySeen = false;
             long t0 = System.nanoTime();
+            long connectedAt = 0;
             try {
                 s.connect(new InetSocketAddress(h, pt), opt.connectTimeoutMs);
                 s.setTcpNoDelay(true);
@@ -489,6 +544,7 @@ public final class Connection {
                     liveGen = g;
                 }
                 lastReadNanos = System.nanoTime();
+                connectedAt = lastReadNanos;
                 log.add(WireLog.Kind.CONN, "connected to " + h + ":" + pt + " in " + ms + " ms");
                 connectMsOfGen = ms;
                 startHandshake(g);
@@ -500,7 +556,27 @@ public final class Connection {
             } catch (IOException e) {
                 reason = msg(e);
             }
-            onDisconnected(s, g, h, pt, reason);
+            boolean idleClose = g != 0 && !busySeen && token == null && username == null && pending.isEmpty()
+                    && subs.isEmpty() && System.nanoTime() - connectedAt >= TimeUnit.SECONDS.toNanos(10);
+            onDisconnected(s, g, h, pt, reason, !idleClose);
+            if (idleClose) {
+                // The server drops connections that do not log in within 15 s: not an error.
+                // Stay idle until someone needs the server (a request, Retry, or a server change).
+                log.add(WireLog.Kind.CONN, "idle before LOGIN, server closed it → reconnect when needed");
+                setState(new State(Status.IDLE, h, pt, 0, IDLE_BEFORE_LOGIN, 0));
+                synchronized (lock) {
+                    while (running && !wake) {
+                        try {
+                            lock.wait();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                    wake = false;
+                }
+                continue;
+            }
             long delay;
             synchronized (lock) {
                 if (!running) return;
@@ -537,7 +613,7 @@ public final class Connection {
         }
     }
 
-    private void onDisconnected(Socket s, int g, String h, int pt, String reason) {
+    private void onDisconnected(Socket s, int g, String h, int pt, String reason, boolean isError) {
         synchronized (lock) {
             if (g != 0 && liveGen == g) {
                 liveGen = 0;
@@ -548,7 +624,7 @@ public final class Connection {
         }
         closeQuietly(s);
         if (g != 0) {
-            log.add(WireLog.Kind.CONN, "disconnected: " + reason, true);
+            log.add(WireLog.Kind.CONN, "disconnected: " + reason, isError);
         } else if (running) {
             log.add(WireLog.Kind.CONN, "connect failed: " + reason, true);
         }
@@ -585,28 +661,30 @@ public final class Connection {
                     onReady(g);
                 } else if (ex instanceof ServerError && Protocol.UNAUTHORIZED.equals(((ServerError) ex).code)) {
                     token = null;
-                    if (u != null) relogin(g, u);
+                    if (u != null) relogin(g, u, true);
                     else onReady(g);
                 } else {
                     dropSocket(g);
                 }
             });
         } else if (u != null) {
-            relogin(g, u);
+            relogin(g, u, false);
         } else {
             onReady(g);
         }
     }
 
-    private void relogin(int g, String u) {
+    private void relogin(int g, String u, boolean renewed) {
         Pending p = newPending(Protocol.LOGIN, true, u);
         p.raw.whenComplete((line, ex) -> {
             if (ex == null) {
                 token = line.field(0);
                 username = u;
-                post(() -> {
-                    for (Listener l : listeners) l.onSessionRenewed(u);
-                });
+                if (renewed) {
+                    post(() -> {
+                        for (Listener l : listeners) l.onSessionRenewed(u);
+                    });
+                }
                 onReady(g);
             } else if (ex instanceof ServerError) {
                 username = null;  // name refused: give up the session, the UI goes back to login
@@ -626,7 +704,9 @@ public final class Connection {
         }
         State s0 = state;
         setState(new State(Status.ONLINE, s0.host, s0.port, 0, "", connectMsOfGen));
-        for (Pending p : pending.values()) {
+        List<Pending> queued = new ArrayList<>(pending.values());
+        queued.sort((x, y) -> Long.compare(x.order, y.order));
+        for (Pending p : queued) {
             if (p.handshake) continue;
             int prev = p.sentGen.get();
             if (prev == g) continue;
