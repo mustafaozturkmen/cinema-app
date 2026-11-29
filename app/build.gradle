@@ -24,7 +24,7 @@ android {
     testOptions {
         unitTests.all { test ->
             // Integration test against the real server: ./gradlew testDebugUnitTest -Dcinema.it=true
-            ['cinema.it', 'cinema.it.jar', 'cinema.it.host', 'cinema.it.port'].each { key ->
+            ['cinema.it', 'cinema.it.jar', 'cinema.it.host', 'cinema.it.port', 'cinema.full'].each { key ->
                 if (System.getProperty(key) != null) test.systemProperty key, System.getProperty(key)
             }
             test.testLogging { events 'failed'; exceptionFormat 'full' }

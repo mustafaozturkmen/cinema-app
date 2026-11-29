@@ -41,7 +41,8 @@ public class WireLogTest {
         WireLog log = new WireLog();
         AtomicInteger notified = new AtomicInteger();
         log.addListener(notified::incrementAndGet);
-        int threads = 8, each = 5000;
+        boolean full = Boolean.getBoolean("cinema.full");  // -Dcinema.full=true for the big run
+        int threads = full ? 8 : 4, each = full ? 5000 : 1000;
         CountDownLatch start = new CountDownLatch(1), done = new CountDownLatch(threads);
         for (int t = 0; t < threads; t++) {
             int id = t;

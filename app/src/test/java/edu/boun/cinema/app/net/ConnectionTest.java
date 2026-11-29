@@ -35,7 +35,7 @@ public class ConnectionTest {
         log = new WireLog();
         ui = Executors.newSingleThreadExecutor();
         Connection.Options o = new Connection.Options();
-        o.timeoutMs = 400;
+        o.timeoutMs = 200;
         o.maxRetries = 4;
         o.backoffBaseMs = 50;
         o.backoffMaxMs = 200;
@@ -103,7 +103,7 @@ public class ConnectionTest {
             assertTrue(e.getCause() instanceof TimeoutException);
         }
         long ms = (System.nanoTime() - t0) / 1_000_000;
-        assertTrue("timed out after " + ms + " ms", ms >= 350 && ms < 2500);
+        assertTrue("timed out after " + ms + " ms", ms >= 180 && ms < 2000);
         assertEquals(1, countReceived("MOVIES"));  // reads are not retried
     }
 

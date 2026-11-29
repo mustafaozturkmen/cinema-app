@@ -29,7 +29,11 @@ public class SeatSessionTest {
         server = new FakeServer();
         ui = Executors.newSingleThreadExecutor();
         WireLog log = new WireLog();
-        conn = new Connection(log, ui);
+        Connection.Options o = new Connection.Options();
+        o.timeoutMs = 200;
+        o.backoffBaseMs = 50;
+        o.backoffMaxMs = 200;
+        conn = new Connection(log, ui, o);
         conn.start("127.0.0.1", server.port());
         conn.login("tester").get(3, TimeUnit.SECONDS);
         session = new SeatSession("st1", conn, log, clock::get);
