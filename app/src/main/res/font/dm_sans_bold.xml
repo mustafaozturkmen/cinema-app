@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DM Sans variable font at 'wght' 700; ResourcesCompat applies the variation on API 26+. -->
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font
+        app:font="@font/dm_sans"
+        app:fontStyle="normal"
+        app:fontVariationSettings="'wght' 700"
+        app:fontWeight="700" />
+</font-family>

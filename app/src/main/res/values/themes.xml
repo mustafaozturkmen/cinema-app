@@ -20,10 +20,8 @@
         <item name="android:includeFontPadding">false</item>
     </style>
     <style name="Text.Bold">
-        <item name="android:fontVariationSettings">\'wght\' 700</item>
-    </style>
-    <style name="Text.Medium">
-        <item name="android:fontVariationSettings">\'wght\' 500</item>
+        <item name="android:fontFamily">@font/dm_sans_bold</item>
+        <item name="fontFamily">@font/dm_sans_bold</item>
     </style>
     <style name="Text.Heading">
         <item name="android:fontFamily">@font/anton</item>
