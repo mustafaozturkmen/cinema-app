@@ -45,7 +45,7 @@ public class ServerIT {
         try (ServerSocket s = new ServerSocket(0)) {
             port = s.getLocalPort();
         }
-        proc = new ProcessBuilder("java", "-jar", jar.getAbsolutePath(), "--port", String.valueOf(port))
+        proc = new ProcessBuilder("java", "-jar", jar.getAbsolutePath(), "--quiet", "--port", String.valueOf(port))
                 .redirectErrorStream(true)
                 .redirectOutput(new File("build/server-it.log"))
                 .start();
