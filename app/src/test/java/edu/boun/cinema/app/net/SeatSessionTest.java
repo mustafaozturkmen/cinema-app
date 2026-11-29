@@ -59,6 +59,37 @@ public class SeatSessionTest {
         ui.shutdownNow();
     }
 
+    /** T-40: HOLD_EXISTS names my other phone's hold; this phone takes it over and can confirm it. */
+    @Test
+    public void holdExistsTakesOverMyOtherPhonesHold() throws Exception {
+        server.handler = (c, line) -> {
+            if (!line.startsWith("HOLD ")) return false;
+            c.send("ERR " + line.split(" ")[1] + " HOLD_EXISTS h7:12000:E5;E6");
+            return true;
+        };
+        onUi(() -> {
+            session.tap("F1");
+            session.hold();
+        });
+        waitFor(() -> call(() -> session.phase() == SeatSession.Phase.HELD));
+        assertEquals("h7", call(() -> session.currentHold().holdId));
+        assertEquals(12000, (long) call(() -> session.remainingMs()));
+        assertEquals('M', (char) call(() -> session.state().state("E5")));
+        assertEquals('F', (char) call(() -> session.state().state("F1")));
+        onUi(() -> session.confirm());
+        waitFor(() -> call(() -> session.phase() == SeatSession.Phase.BOOKED));
+        assertTrue(server.received.stream().anyMatch(s -> s.contains("|CONFIRM ") && s.endsWith(" h7")));
+    }
+
+    @Test
+    public void parseExistingRejectsMalformedDetail() {
+        assertNull(SeatSession.parseExisting("", "st1"));
+        assertNull(SeatSession.parseExisting("h7", "st1"));
+        assertNull(SeatSession.parseExisting("h7:abc:E5", "st1"));
+        assertNull(SeatSession.parseExisting("h7:0:E5", "st1"));
+        assertEquals(2, SeatSession.parseExisting("h7:900:E5;E6", "st1").seats.size());
+    }
+
     @Test
     public void doubleTapConfirmSendsOneConfirm() throws Exception {
         onUi(() -> {

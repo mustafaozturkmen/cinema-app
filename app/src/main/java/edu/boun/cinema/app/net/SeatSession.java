@@ -109,6 +109,24 @@ public final class SeatSession implements Connection.SeatListener {
         changed();
     }
 
+    /** HOLD_EXISTS detail "holdId:msLeft:seat;seat" (null when absent or malformed). */
+    static Hold parseExisting(String detail, String stId) {
+        if (detail == null) return null;
+        String[] p = detail.trim().split(":");
+        if (p.length != 3 || p[0].isEmpty() || p[2].isEmpty()) return null;
+        try {
+            long ms = Long.parseLong(p[1]);
+            if (ms <= 0) return null;
+            List<String> seats = new ArrayList<>();
+            for (String s : p[2].split(";")) if (!s.isEmpty()) seats.add(s);
+            return new Hold(p[0], stId, seats, ms);
+        } catch (NumberFormatException nfe) {
+            return null;
+        }
+    }
+
+    private Hold parseExisting(String detail) { return parseExisting(detail, stId); }
+
     public void hold() {
         List<String> seats = state.selection();
         if (holdBusy || phase != Phase.SELECT || seats.isEmpty()) return;
@@ -126,6 +144,20 @@ public final class SeatSession implements Connection.SeatListener {
             } else {
                 ShowtimeState.Changes c = state.holdFailed();
                 ServerError e = serverError(ex);
+                Hold mine = e != null && Protocol.HOLD_EXISTS.equals(e.code) ? parseExisting(e.detail) : null;
+                if (mine != null) {
+                    // T-40: my other phone holds seats here; take over that hold so this phone can confirm it.
+                    hold = mine;
+                    holdTtl = mine.ttlMs;
+                    holdDeadline = elapsed.getAsLong() + mine.ttlMs;
+                    state.clearSelection();
+                    state.markHeld(mine.seats);
+                    phase = Phase.HELD;
+                    log.add(WireLog.Kind.LOCAL, "local: took over hold " + mine.holdId + " ("
+                            + String.join(",", mine.seats) + ") from my other session");
+                    changed();
+                    return;
+                }
                 if (e != null && Protocol.SEAT_UNAVAILABLE.equals(e.code)) {
                     // Drop the blocking seats; keep the rest selected (states-board wording).
                     List<String> blocked = new ArrayList<>();
