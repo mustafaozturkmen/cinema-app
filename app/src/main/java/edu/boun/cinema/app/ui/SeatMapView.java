@@ -73,7 +73,7 @@ public final class SeatMapView extends View {
             public boolean onSingleTapUp(MotionEvent e) {
                 String id = hit(e.getX(), e.getY());
                 if (id != null && onTap != null) {
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    performClick();
                     onTap.onSeatTap(id);
                 }
                 return id != null;
@@ -192,6 +192,11 @@ public final class SeatMapView extends View {
         boolean g = gestures.onTouchEvent(e);
         if (zoom > 1.01f || scaler.isInProgress()) getParent().requestDisallowInterceptTouchEvent(true);
         return g || scaler.isInProgress() || super.onTouchEvent(e);
+    }
+
+    @Override
+    public boolean performClick() {
+        return super.performClick();  // accessibility: taps go through performClick
     }
 
     private static float seatX(int col) {
