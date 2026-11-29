@@ -34,6 +34,8 @@ public final class Chrome extends FrameLayout implements WireLog.Listener, Conne
         default int wireAccent() { return Ui.GOLD; }
         /** A view at the bottom the WIRE chip should sit above (e.g. the seat-map sheet). */
         default View wireAnchor() { return null; }
+        /** False on screens that show the connection state themselves (Settings). */
+        default boolean showConnectionBanner() { return true; }
     }
 
     public interface Retry {
@@ -55,6 +57,9 @@ public final class Chrome extends FrameLayout implements WireLog.Listener, Conne
     private boolean wireVisible = true;
     private boolean wasOffline;
     private View banner;
+    private TextView bannerTitle, bannerSub, bannerRetry, bannerChange;
+    private View screenRoot;
+    private int bannerSpace;
     private Connection.State shownState;
     private final Runnable bannerTick = this::updateBanner;
     private final android.view.ViewTreeObserver.OnGlobalLayoutListener follow = this::placeChip;
@@ -75,9 +80,11 @@ public final class Chrome extends FrameLayout implements WireLog.Listener, Conne
                 Insets i = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                         | WindowInsetsCompat.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-                v.setPadding(l + i.left, t + i.top, r + i.right, b + Math.max(i.bottom, ime.bottom));
+                // bannerSpace: the offline bar pushes the screen down instead of covering it.
+                v.setPadding(l + i.left, t + i.top + c.bannerSpace, r + i.right, b + Math.max(i.bottom, ime.bottom));
                 return insets;
             });
+            c.screenRoot = root;
             ViewCompat.requestApplyInsets(root);
         }
         if (a instanceof ComponentActivity) {
@@ -256,36 +263,98 @@ public final class Chrome extends FrameLayout implements WireLog.Listener, Conne
 
     private long stateAt;
 
+    /**
+     * The offline bar: one slim line with Retry and Change server, pushing the screen down rather than
+     * covering it. The full reason goes to the wire log; Settings shows its own status, so no bar there.
+     */
     private void updateBanner() {
         removeCallbacks(bannerTick);
         Connection.State s = shownState;
-        boolean show = s != null && wasOffline && s.status != Connection.Status.ONLINE;
+        boolean allowed = !(activity instanceof Host) || ((Host) activity).showConnectionBanner();
+        boolean show = allowed && s != null && wasOffline && s.status != Connection.Status.ONLINE;
         if (!show) {
             if (banner != null) {
                 bannerSlot.removeAllViews();
                 banner = null;
+                setBannerSpace(0);
             }
             return;
         }
         Context c = getContext();
-        Message m;
+        if (banner == null) buildBanner(c);
+        String where = s.host + ":" + s.port;
         if (s.status == Connection.Status.BUSY) {
-            m = new Message(c.getString(R.string.msg_busy), c.getString(R.string.msg_busy_body), "BUSY",
-                    Ui.ERR, c.getString(R.string.try_again), retry::retryNow, 0);
+            bannerTitle.setText(R.string.msg_busy);
+            bannerSub.setText(c.getString(R.string.banner_busy_sub, where));
+            bannerRetry.setText(R.string.try_again);
         } else {
             long left = s.status == Connection.Status.OFFLINE
                     ? s.retryInMs - (SystemClock.elapsedRealtime() - stateAt) : 0;
-            String body = left > 0
-                    ? c.getString(R.string.msg_conn_lost_body, (int) Math.ceil(left / 1000.0))
-                    : c.getString(R.string.msg_conn_trying);
-            m = new Message(c.getString(R.string.msg_conn_lost), body,
-                    "connection lost" + (s.reason.isEmpty() ? "" : " · " + s.reason) + " · " + s.host + ":" + s.port,
-                    Ui.ERR, c.getString(R.string.act_retry_now), retry::retryNow, 0);
+            bannerTitle.setText(R.string.msg_conn_lost);
+            bannerSub.setText(left > 0
+                    ? c.getString(R.string.banner_retry_in, where, (int) Math.ceil(left / 1000.0))
+                    : c.getString(R.string.banner_trying, where));
+            bannerRetry.setText(R.string.act_retry);
             if (left > 0) postDelayed(bannerTick, 500);
         }
-        bannerSlot.removeAllViews();
-        banner = card(m, false);
-        bannerSlot.addView(banner);
+        bannerChange.setVisibility(activity instanceof edu.boun.cinema.app.SettingsActivity ? GONE : VISIBLE);
+    }
+
+    private void buildBanner(Context c) {
+        LinearLayout bar = new LinearLayout(c);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(c, 14), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+        bar.setBackground(Ui.round(0xF21C1216, Ui.dpf(c, 16), Ui.alpha(Ui.ERR, 0.55f), Ui.dpf(c, 1)));
+        bar.setElevation(Ui.dpf(c, 8));
+
+        View dot = new View(c);
+        dot.setBackground(Ui.round(Ui.ERR, Ui.dpf(c, 4), 0, 0));
+        bar.addView(dot, new LinearLayout.LayoutParams(Ui.dp(c, 8), Ui.dp(c, 8)));
+
+        LinearLayout text = new LinearLayout(c);
+        text.setOrientation(LinearLayout.VERTICAL);
+        bannerTitle = Ui.label(c, 13, 0xFFF3F1EC, Fonts.sans(), 700);
+        bannerTitle.setSingleLine(true);
+        bannerSub = Ui.label(c, 11, Ui.alpha(0xFFF3F1EC, 0.66f), Fonts.mono(), 0);
+        bannerSub.setSingleLine(true);
+        bannerSub.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        text.addView(bannerTitle);
+        text.addView(bannerSub);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+        tl.leftMargin = Ui.dp(c, 10);
+        bar.addView(text, tl);
+
+        bannerRetry = bannerButton(c);
+        bannerRetry.setOnClickListener(v -> retry.retryNow());
+        bar.addView(bannerRetry);
+        bannerChange = bannerButton(c);
+        bannerChange.setText(R.string.act_change_server);
+        bannerChange.setOnClickListener(v -> activity.startActivity(
+                new android.content.Intent(activity, edu.boun.cinema.app.SettingsActivity.class)));
+        bar.addView(bannerChange);
+
+        banner = bar;
+        bannerSlot.addView(bar, new FrameLayout.LayoutParams(-1, -2));
+        bar.post(() -> {
+            if (banner == bar) setBannerSpace(bar.getHeight() + Ui.dp(c, 16));
+        });
+    }
+
+    private TextView bannerButton(Context c) {
+        TextView b = Ui.label(c, 13, Ui.GOLD, Fonts.sans(), 700);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(Ui.dp(c, 44));
+        b.setMinWidth(Ui.dp(c, 44));
+        b.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 10), 0);
+        b.setClickable(true);
+        b.setFocusable(true);
+        return b;
+    }
+
+    private void setBannerSpace(int px) {
+        if (bannerSpace == px) return;
+        bannerSpace = px;
+        if (screenRoot != null) ViewCompat.requestApplyInsets(screenRoot);
     }
 
     // ---------------------------------------------------------------- message cards

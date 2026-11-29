@@ -126,6 +126,11 @@
     <string name="msg_conn_lost_body">Check you are on the laptop’s hotspot. Trying again in %1$d s.</string>
     <string name="msg_conn_trying">Check you are on the laptop’s hotspot. Trying now…</string>
     <string name="act_retry_now">Retry now</string>
+    <string name="act_retry">Retry</string>
+    <string name="act_change_server">Change</string>
+    <string name="banner_retry_in">%1$s · retry in %2$d s</string>
+    <string name="banner_trying">%1$s · trying now…</string>
+    <string name="banner_busy_sub">%1$s · server is full</string>
     <string name="msg_busy">House is full</string>
     <string name="msg_busy_body">Too many people are connected right now. Try again in a moment.</string>
     <string name="msg_hold_exists">You already hold seats here</string>

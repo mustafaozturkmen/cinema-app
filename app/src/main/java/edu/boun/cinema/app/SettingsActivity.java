@@ -61,6 +61,10 @@ public class SettingsActivity extends AppCompatActivity implements Chrome.Host {
         });
     }
 
+    /** This screen shows its own connection status; the offline bar would cover the address fields. */
+    @Override
+    public boolean showConnectionBanner() { return false; }
+
     @Override
     public View wireAnchor() {
         return save;
