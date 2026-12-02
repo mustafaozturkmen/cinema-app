@@ -192,7 +192,7 @@ These are manual tests on the phone plus the emulator, from `../docs/03`. The se
 | Sat 28 Nov | Skeleton: Gradle build, placeholder login, Protocol constants | debug APK builds | ✅ done |
 | Mon 30 Nov | `Connection` + `CinemaApp`, Login, Settings, Movies, Showtimes, Seat map (static first). Install the emulator. | phone holds and confirms against the laptop server | 🟨 code done 29 Nov (all screens, wire log, fonts; JVM tests + `ServerIT` vs the real server.jar green). Not yet run on a phone/emulator |
 | Tue 1 Dec | Live EVENT updates, countdown, My bookings + cancel, reconnect, lifecycle | T-19, T-24 and T-37 pass with phone + emulator | 🟨 code done 29 Nov; manual tests T-07, T-19..T-24, T-27, T-28, T-37..T-42 still to run |
-| Wed 2 Dec | Release-signed APK, full checklist, polish, rehearsal on the hotspot | APK installs on a clean phone | ⬜ |
+| Wed 2 Dec | Release-signed APK, full checklist, polish, rehearsal on the hotspot | APK installs on a clean phone | 🟨 release APK 1.0 built and signed 2 Dec (keystore `~/.android/cinema-release.jks`, apksigner v2 OK, copy at `../release/CinemaSeatBooking-1.0.apk`); not yet installed on a phone, rest still open |
 
 **Tests:** `./gradlew testDebugUnitTest` (JVM, ~2 s: codec, seat plan, seq, `Connection` vs a fake `ServerSocket`, `SeatSession`, `WireLog`). Against the real server: `./gradlew testDebugUnitTest --tests '*ServerIT' -Dcinema.it=true` starts `../cinema-server/server/build/libs/server.jar --quiet` on a free port. `-Dcinema.full=true` runs the big `WireLog` stress test.
 
