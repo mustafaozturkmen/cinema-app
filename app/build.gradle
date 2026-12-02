@@ -11,10 +11,24 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = '0.1'
+        versionName = '1.0'
     }
 
-    // Release signing is read from keystore.properties (gitignored) once a keystore exists.
+    // Release signing is read from keystore.properties (gitignored); without it, release stays unsigned.
+    def keystoreFile = rootProject.file('keystore.properties')
+    if (keystoreFile.exists()) {
+        def ks = new Properties()
+        keystoreFile.withInputStream { ks.load(it) }
+        signingConfigs {
+            release {
+                storeFile = file(ks['storeFile'])
+                storePassword = ks['storePassword']
+                keyAlias = ks['keyAlias']
+                keyPassword = ks['keyPassword']
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.release
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
