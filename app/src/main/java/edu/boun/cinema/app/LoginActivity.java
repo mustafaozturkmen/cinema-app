@@ -128,7 +128,7 @@ public class LoginActivity extends AppCompatActivity implements Connection.Liste
         }
         ((GradientDrawable) dot.getBackground()).setColor(color);
         status.setText(text);
-        addr.setText(app.host() + ":" + app.port());
+        addr.setText(app.host() + ":" + (s.port > 0 ? String.valueOf(s.port) : app.portSpec()));
         boolean down = s.status == Connection.Status.OFFLINE || s.status == Connection.Status.BUSY;
         retry.setVisibility(down ? View.VISIBLE : View.GONE);
     }

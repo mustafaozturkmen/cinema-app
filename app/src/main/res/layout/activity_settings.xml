@@ -82,7 +82,7 @@
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="110dp"
+                android:layout_width="150dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:orientation="vertical">
@@ -102,8 +102,9 @@
                     android:layout_marginTop="8dp"
                     android:fontFamily="@font/dm_mono"
                     android:importantForAutofill="no"
-                    android:inputType="number"
-                    android:maxLength="5" />
+                    android:digits="0123456789,- "
+                    android:inputType="phone"
+                    android:maxLength="60" />
             </LinearLayout>
         </LinearLayout>
 
@@ -118,6 +119,17 @@
             android:textColor="@color/err"
             android:textSize="13sp"
             android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/connectedPort"
+            style="@style/Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/dm_mono"
+            android:paddingStart="20dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="20dp"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/test"

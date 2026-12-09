@@ -35,7 +35,10 @@
     <string name="show_wire_sub">Every request, reply and pushed event on screen, for the demo.</string>
     <string name="save">Save</string>
     <string name="host_invalid">Enter the laptop’s IP address.</string>
-    <string name="port_invalid">The port is a number from 1 to 65535.</string>
+    <string name="port_invalid">Ports: one (5050), a list (5050,5051) or a range (5050-5052), each 1 to 65535.</string>
+    <string name="connected_port">Connected to %1$s:%2$d</string>
+    <string name="connecting_port">Trying %1$s:%2$d…</string>
+    <string name="not_connected">Not connected</string>
 
     <!-- Movies -->
     <string name="greet_morning">Morning, %1$s</string>

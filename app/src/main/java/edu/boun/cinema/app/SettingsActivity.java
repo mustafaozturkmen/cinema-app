@@ -7,17 +7,19 @@ import android.widget.EditText;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
+import java.util.List;
 import edu.boun.cinema.app.net.Connection;
+import edu.boun.cinema.app.net.PortList;
 import edu.boun.cinema.app.net.WireLog;
 import edu.boun.cinema.app.ui.BlinkDot;
 import edu.boun.cinema.app.ui.Chrome;
 import edu.boun.cinema.app.ui.Ui;
 
 /** "Projection room": server host + port (SharedPreferences), Test connection, wire-log toggle. */
-public class SettingsActivity extends AppCompatActivity implements Chrome.Host {
+public class SettingsActivity extends AppCompatActivity implements Chrome.Host, Connection.Listener {
     private CinemaApp app;
     private EditText host, port;
-    private TextView test, error, resultTitle, resultBody;
+    private TextView test, error, resultTitle, resultBody, connectedPort;
     private View result, save;
     private BlinkDot resultDot;
     private boolean testing;
@@ -36,9 +38,10 @@ public class SettingsActivity extends AppCompatActivity implements Chrome.Host {
         resultBody = findViewById(R.id.resultBody);
         resultDot = findViewById(R.id.resultDot);
         save = findViewById(R.id.save);
+        connectedPort = findViewById(R.id.connectedPort);
         if (savedInstanceState == null) {
             host.setText(app.host());
-            port.setText(String.valueOf(app.port()));
+            port.setText(app.portSpec());
         }
         ((TextView) findViewById(R.id.findingBody)).setText(
                 Ui.monoArgs(getString(R.string.finding_body), Ui.GOLD, "ip addr", "10.0.2.2"));
@@ -53,10 +56,10 @@ public class SettingsActivity extends AppCompatActivity implements Chrome.Host {
         findViewById(R.id.back).setOnClickListener(v -> finish());
         test.setOnClickListener(v -> testConnection());
         save.setOnClickListener(v -> {
-            int p = validPort();
+            List<Integer> p = validPorts();
             String h = validHost();
-            if (h == null || p < 0) return;
-            app.setServer(h, p);
+            if (h == null || p == null) return;
+            app.setServer(h, port.getText().toString());
             finish();
         });
     }
@@ -79,18 +82,41 @@ public class SettingsActivity extends AppCompatActivity implements Chrome.Host {
         return h;
     }
 
-    private int validPort() {
+    /** One port, a list or a range (C2 cluster); null after showing the error. */
+    private List<Integer> validPorts() {
         try {
-            int p = Integer.parseInt(port.getText().toString().trim());
-            if (p >= 1 && p <= 65535) {
-                error.setVisibility(View.GONE);
-                return p;
-            }
-        } catch (NumberFormatException ignored) {
-            // fall through
+            List<Integer> p = PortList.parse(port.getText().toString());
+            error.setVisibility(View.GONE);
+            return p;
+        } catch (IllegalArgumentException e) {
+            showError(getString(R.string.port_invalid));
+            return null;
         }
-        showError(getString(R.string.port_invalid));
-        return -1;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        app.connection().addListener(this);
+        onState(app.connection().state());
+    }
+
+    @Override
+    protected void onPause() {
+        app.connection().removeListener(this);
+        super.onPause();
+    }
+
+    /** Which server of the cluster this phone is on right now. */
+    @Override
+    public void onState(Connection.State s) {
+        runOnUiThread(() -> {
+            if (s.port <= 0) connectedPort.setText(R.string.not_connected);
+            else if (s.status == Connection.Status.ONLINE)
+                connectedPort.setText(getString(R.string.connected_port, s.host, s.port));
+            else connectedPort.setText(getString(R.string.connecting_port, s.host, s.port));
+            connectedPort.setTextColor(s.status == Connection.Status.ONLINE ? Ui.OK : 0xFFB8B5BF);
+        });
     }
 
     private void showError(String s) {
@@ -102,24 +128,34 @@ public class SettingsActivity extends AppCompatActivity implements Chrome.Host {
     /** A one-off TCP connect on the io thread (never network on the main thread). */
     private void testConnection() {
         String h = validHost();
-        int p = validPort();
-        if (h == null || p < 0 || testing) return;
+        List<Integer> ports = validPorts();
+        if (h == null || ports == null || testing) return;
         testing = true;
         test.setText(R.string.testing);
-        app.wireLog().add(WireLog.Kind.CONN, "test connection " + h + ":" + p + "…");
         app.io().execute(() -> {
-            String err = null;
-            long ms = -1;
-            try {
-                ms = Connection.probe(h, p, 3000);
-            } catch (Exception e) {
-                err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            long best = -1;
+            StringBuilder errs = new StringBuilder();
+            for (int p : ports) {                       // every server of the cluster
+                app.wireLog().add(WireLog.Kind.CONN, "test connection " + h + ":" + p + "…");
+                String err = null;
+                long ms = -1;
+                try {
+                    ms = Connection.probe(h, p, 3000);
+                } catch (Exception e) {
+                    err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                }
+                app.wireLog().add(WireLog.Kind.CONN, "test " + h + ":" + p + " → "
+                        + (err == null ? "connected in " + ms + " ms" : "failed: " + err), err != null);
+                if (err == null) best = best < 0 ? ms : Math.min(best, ms);
+                else errs.append(errs.length() == 0 ? "" : "\n").append(p).append(": ").append(err);
             }
-            long fms = ms;
-            String ferr = err;
-            app.wireLog().add(WireLog.Kind.CONN, "test " + h + ":" + p + " → "
-                    + (ferr == null ? "connected in " + fms + " ms" : "failed: " + ferr), ferr != null);
-            runOnUiThread(() -> showResult(fms, ferr));
+            long fms = best;
+            String ferr = best < 0 ? errs.toString() : null;
+            String partial = best >= 0 && errs.length() > 0 ? errs.toString() : null;
+            runOnUiThread(() -> {
+                showResult(fms, ferr);
+                if (partial != null) resultBody.append("\n" + partial);
+            });
         });
     }
 

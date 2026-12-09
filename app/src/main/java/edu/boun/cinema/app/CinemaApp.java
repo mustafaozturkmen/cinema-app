@@ -13,7 +13,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import edu.boun.cinema.app.net.Connection;
 import edu.boun.cinema.app.net.Movie;
-import edu.boun.cinema.app.net.Protocol;
+import edu.boun.cinema.app.net.PortList;
 import edu.boun.cinema.app.net.SeatSession;
 import edu.boun.cinema.app.net.ServerError;
 import edu.boun.cinema.app.net.Showtime;
@@ -70,7 +70,7 @@ public final class CinemaApp extends Application
         connection = new Connection(wireLog, main::post);
         connection.addListener(this);
         if (prefs.getBoolean("signedIn", false)) connection.restoreUser(username());
-        connection.start(host(), port());
+        connection.start(host(), ports());
         registerActivityLifecycleCallbacks(this);
     }
 
@@ -87,11 +87,18 @@ public final class CinemaApp extends Application
 
     public String host() { return prefs.getString("host", DEFAULT_HOST); }
 
-    public int port() { return prefs.getInt("port", Protocol.DEFAULT_PORT); }
+    /** The Settings port field as typed: one port, a list or a range (C2 cluster). */
+    public String portSpec() {
+        String spec = prefs.getString("ports", PortList.DEFAULT);
+        return PortList.error(spec) == null ? spec : PortList.DEFAULT;
+    }
 
-    public void setServer(String host, int port) {
-        prefs.edit().putString("host", host).putInt("port", port).apply();
-        connection.start(host, port);
+    public List<Integer> ports() { return PortList.parse(portSpec()); }
+
+    public void setServer(String host, String portSpec) {
+        List<Integer> ports = PortList.parse(portSpec);
+        prefs.edit().putString("host", host).putString("ports", portSpec.trim()).apply();
+        connection.start(host, ports);
     }
 
     public boolean showWire() { return prefs.getBoolean("showWire", true); }
