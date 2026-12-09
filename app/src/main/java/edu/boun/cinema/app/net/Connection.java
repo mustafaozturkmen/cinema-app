@@ -147,7 +147,10 @@ public final class Connection {
 
     private final Object lock = new Object();  // monitor for host/port/running/wake and the backoff wait
     private String host;                       // guarded by lock
-    private int port;                          // guarded by lock
+    private List<Integer> ports = new ArrayList<>();   // guarded by lock: the servers of a cluster (C2)
+    private int preferred;                     // guarded by lock: port last connected to (0 = none yet)
+    private int failStreak;                    // guarded by lock: failed connects since the last success
+    private final java.util.Random random = new java.util.Random();
     private boolean running, wake;             // guarded by lock
     private Socket socket;                     // guarded by lock (current or connecting socket)
     private Thread readerThread;               // guarded by lock
@@ -207,17 +210,27 @@ public final class Connection {
 
     /** Starts the reader loop, or points it at a new server (drops the current socket). */
     public void start(String host, int port) {
+        start(host, java.util.Collections.singletonList(port));
+    }
+
+    /**
+     * Like {@link #start(String, int)} for a cluster: the first connect uses a random port of the list; a
+     * reconnect tries the port it was last connected to first, then the others (see {@link PortList#order}).
+     */
+    public void start(String host, List<Integer> portList) {
+        if (portList.isEmpty()) throw new IllegalArgumentException("no port");
         synchronized (lock) {
-            boolean changed = !host.equals(this.host) || port != this.port;
+            boolean changed = !host.equals(this.host) || !portList.equals(this.ports);
             this.host = host;
-            this.port = port;
+            this.ports = new ArrayList<>(portList);
+            failStreak = 0;
             if (!running) {
                 running = true;
                 readerThread = new Thread(this::readerLoop, "cinema-reader");
                 readerThread.setDaemon(true);
                 readerThread.start();
             } else if (changed) {
-                log.add(WireLog.Kind.CONN, "server changed → " + host + ":" + port);
+                log.add(WireLog.Kind.CONN, "server changed → " + host + ":" + PortList.describe(portList));
                 backoffAttempt = 0;
                 wake = true;
                 closeQuietly(socket);
@@ -518,7 +531,8 @@ public final class Connection {
             synchronized (lock) {
                 if (!running) return;
                 h = host;
-                pt = port;
+                List<Integer> order = PortList.order(ports, preferred, random);
+                pt = order.get(failStreak % order.size());
                 socket = s;
                 wake = false;
             }
@@ -539,6 +553,8 @@ public final class Connection {
                 long ms = (System.nanoTime() - t0) / 1_000_000;
                 synchronized (lock) {
                     if (!running || socket != s) throw new IOException("cancelled");
+                    preferred = pt;                     // reconnects try this port first
+                    failStreak = 0;
                     g = ++genCounter;
                     out = w;
                     liveGen = g;
@@ -580,8 +596,12 @@ public final class Connection {
             long delay;
             synchronized (lock) {
                 if (!running) return;
+                if (g == 0) failStreak++;              // could not connect: next time the next port
                 if (wake) {
                     delay = 0;  // server changed, logout or "Retry now"
+                } else if (g == 0 && ports.size() > 1 && failStreak % ports.size() != 0) {
+                    delay = 0;  // C2 failover: try the cluster's other ports before backing off
+                    log.add(WireLog.Kind.CONN, pt + " unreachable → trying the next server port");
                 } else {
                     int a = ++backoffAttempt;
                     delay = Math.min(opt.backoffBaseMs << Math.min(a - 1, 20), opt.backoffMaxMs);

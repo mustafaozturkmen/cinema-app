@@ -75,6 +75,31 @@ public class ConnectionTest {
         return line.split(" ")[1];
     }
 
+    /** C2: with several ports the phone fails over to another server when its server dies. */
+    @Test
+    public void failsOverToTheOtherClusterPort() throws Exception {
+        FakeServer other = new FakeServer();
+        try {
+            conn.start("127.0.0.1", Arrays.asList(server.port(), other.port()));
+            assertEquals("tokbob", conn.login("bob").get(3, TimeUnit.SECONDS));
+            int first = awaitStatus(Connection.Status.ONLINE).port;
+            assertTrue(first == server.port() || first == other.port());
+            int second = first == server.port() ? other.port() : server.port();
+            (first == server.port() ? server : other).close();
+            long end = System.currentTimeMillis() + 5000;
+            Connection.State s;
+            do {
+                s = awaitStatus(Connection.Status.ONLINE);
+            } while (s.port != second && System.currentTimeMillis() < end);
+            assertEquals(second, s.port);
+            boolean logged = false;
+            for (WireLog.Entry e : log.snapshot()) if (e.text.contains("connected to 127.0.0.1:" + second)) logged = true;
+            assertTrue("wire log names the new port", logged);
+        } finally {
+            other.close();
+        }
+    }
+
     @Test
     public void loginAndReadRequests() throws Exception {
         loginAs("alice");
