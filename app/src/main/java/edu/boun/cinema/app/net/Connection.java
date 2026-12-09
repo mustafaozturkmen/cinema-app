@@ -540,6 +540,7 @@ public final class Connection {
             log.add(WireLog.Kind.CONN, "connecting " + h + ":" + pt + "…");
             String reason = "server closed the connection";
             int g = 0;
+            boolean reached = false;  // the server answered at least one line
             busySeen = false;
             long t0 = System.nanoTime();
             long connectedAt = 0;
@@ -553,8 +554,6 @@ public final class Connection {
                 long ms = (System.nanoTime() - t0) / 1_000_000;
                 synchronized (lock) {
                     if (!running || socket != s) throw new IOException("cancelled");
-                    preferred = pt;                     // reconnects try this port first
-                    failStreak = 0;
                     g = ++genCounter;
                     out = w;
                     liveGen = g;
@@ -567,6 +566,17 @@ public final class Connection {
                 String line;
                 while ((line = in.readLine()) != null) {
                     lastReadNanos = System.nanoTime();
+                    if (!reached) {
+                        // Count the server as reached only once it answers: a TCP accept alone can come
+                        // from a relay (adb reverse, a proxy) whose server is down, then the socket closes.
+                        reached = true;
+                        synchronized (lock) {
+                            if (socket == s) {
+                                preferred = pt;     // reconnects try this port first
+                                failStreak = 0;
+                            }
+                        }
+                    }
                     handleLine(line);
                 }
             } catch (IOException e) {
@@ -596,10 +606,10 @@ public final class Connection {
             long delay;
             synchronized (lock) {
                 if (!running) return;
-                if (g == 0) failStreak++;              // could not connect: next time the next port
+                if (!reached) failStreak++;            // could not connect: next time the next port
                 if (wake) {
                     delay = 0;  // server changed, logout or "Retry now"
-                } else if (g == 0 && ports.size() > 1 && failStreak % ports.size() != 0) {
+                } else if (!reached && ports.size() > 1 && failStreak % ports.size() != 0) {
                     delay = 0;  // C2 failover: try the cluster's other ports before backing off
                     log.add(WireLog.Kind.CONN, pt + " unreachable → trying the next server port");
                 } else {

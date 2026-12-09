@@ -100,6 +100,48 @@ public class ConnectionTest {
         }
     }
 
+    /**
+     * C2 over adb reverse: the dead server's port still accepts TCP (the relay does) and closes at once.
+     * That must count as unreachable, so the phone moves on to the other port.
+     */
+    @Test
+    public void failsOverWhenADeadPortAcceptsThenCloses() throws Exception {
+        FakeServer other = new FakeServer();
+        java.net.ServerSocket relay = null;
+        Thread relayThread = null;
+        try {
+            conn.start("127.0.0.1", Arrays.asList(server.port(), other.port()));
+            assertEquals("tokbob", conn.login("bob").get(3, TimeUnit.SECONDS));
+            int first = awaitStatus(Connection.Status.ONLINE).port;
+            int second = first == server.port() ? other.port() : server.port();
+            (first == server.port() ? server : other).close();
+            relay = new java.net.ServerSocket();
+            relay.setReuseAddress(true);
+            relay.bind(new java.net.InetSocketAddress("127.0.0.1", first));
+            final java.net.ServerSocket rs = relay;
+            relayThread = new Thread(() -> {
+                while (!rs.isClosed()) {
+                    try {
+                        rs.accept().close();
+                    } catch (java.io.IOException e) {
+                        return;
+                    }
+                }
+            });
+            relayThread.start();
+            long end = System.currentTimeMillis() + 5000;
+            Connection.State s;
+            do {
+                s = awaitStatus(Connection.Status.ONLINE);
+            } while (s.port != second && System.currentTimeMillis() < end);
+            assertEquals(second, s.port);
+        } finally {
+            if (relay != null) relay.close();
+            if (relayThread != null) relayThread.join(1000);
+            other.close();
+        }
+    }
+
     @Test
     public void loginAndReadRequests() throws Exception {
         loginAs("alice");
